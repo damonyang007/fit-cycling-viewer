@@ -37,7 +37,16 @@ describe('exporter', () => {
     const lines = csv.trim().split('\n');
     assert.equal(lines[0], 'time,lat,lon,altitude_m,distance_m,speed_kmh,heart_rate,cadence,power_w,temperature_c');
     assert.equal(lines.length, 3);
-    assert.equal(lines[1], '2026-08-21T00:21:48.000Z,34.23,108.92,420,0,19.8,120,80,200,29');
+    assert.equal(lines[1], '2026-08-21T00:21:48.000Z,34.230000,108.920000,420,0,19.8,120,80,200,29');
+  });
+
+  it('keeps full coordinate precision in CSV', () => {
+    const csv = toCsv({
+      ...sample,
+      records: [{ positionLat: 34.230123, positionLong: 108.920987, speed: 19.835 }],
+    });
+    const row = csv.trim().split('\n')[1];
+    assert.equal(row, ',34.230123,108.920987,,,19.84,,,,');
   });
 
   it('leaves missing values empty in CSV', () => {

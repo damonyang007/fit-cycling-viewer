@@ -49,13 +49,19 @@ const CSV_COLUMNS: Array<[keyof ActivityRecord, string]> = [
   ['temperature', 'temperature_c'],
 ];
 
+function formatCsvValue(k: keyof ActivityRecord, v: number | string): string {
+  if (typeof v === 'string') return v;
+  if (k === 'positionLat' || k === 'positionLong') return v.toFixed(6);
+  return String(Math.round(v * 100) / 100);
+}
+
 export function toCsv(activity: ActivityData): string {
   const header = CSV_COLUMNS.map(([, h]) => h).join(',');
   const rows = activity.records.map((r) =>
     CSV_COLUMNS.map(([k]) => {
       const v = r[k];
       if (v === undefined) return '';
-      return typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v);
+      return formatCsvValue(k, v);
     }).join(',')
   );
   return [header, ...rows].join('\n') + '\n';
