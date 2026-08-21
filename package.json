@@ -68,7 +68,7 @@
     "compile": "node esbuild.mjs",
     "compile:test": "node esbuild.mjs --test",
     "check-types": "tsc --noEmit",
-    "test": "npm run compile:test && node --test out-test/",
+    "test": "npm run compile:test && node --test \"out-test/*.test.js\"",
     "watch": "node esbuild.mjs --watch",
     "package": "vsce package"
   },
@@ -77,7 +77,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/vscode": "^1.99.0",
+    "@types/vscode": "~1.99.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.7.0"
