@@ -677,7 +677,7 @@ describe('exporter', () => {
 
   it('leaves missing values empty in CSV', () => {
     const csv = toCsv({ ...sample, records: [{ timestamp: 'x', heartRate: 90 }] });
-    assert.equal(csv.trim().split('\n')[1], 'x,,,,,,90,,,,');
+    assert.equal(csv.trim().split('\n')[1], 'x,,,,,,90,,,');
   });
 });
 ```
