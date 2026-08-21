@@ -2,6 +2,7 @@
 src/**
 !src/webview/**
 test/**
+out-test/**
 tsconfig.json
 esbuild.mjs
 node_modules/**
