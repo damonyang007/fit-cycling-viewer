@@ -458,7 +458,7 @@ export function buildSyntheticFit(): Buffer {
       { number: 253, size: 4, baseType: FitBaseType.Uint32, value: FitEncoder.toFitTimestamp(ts) },
       { number: 0, size: 4, baseType: FitBaseType.Sint32, value: fix(34.23 * SEMICIRCLES) },
       { number: 1, size: 4, baseType: FitBaseType.Sint32, value: fix(108.92 * SEMICIRCLES) },
-      { number: 2, size: 2, baseType: FitBaseType.Uint16, value: fix((420 + 500) / 5) },
+      { number: 2, size: 2, baseType: FitBaseType.Uint16, value: fix((420 + 500) * 5) },
       { number: 3, size: 1, baseType: FitBaseType.Uint8, value: 120 + i },
       { number: 4, size: 1, baseType: FitBaseType.Uint8, value: 80 },
       { number: 5, size: 4, baseType: FitBaseType.Uint32, value: fix(i * 10 * 100) },

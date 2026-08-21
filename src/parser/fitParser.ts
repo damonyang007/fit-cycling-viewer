@@ -3,6 +3,7 @@ import { ActivityData, ActivityRecord, FileIdInfo, SessionInfo } from './types';
 
 export function parseFit(buffer: Buffer): Promise<ActivityData> {
   return new Promise((resolve, reject) => {
+    // fit-file-parser's d.ts requires Buffer<ArrayBuffer>
     const content: Buffer<ArrayBuffer> = buffer as Buffer<ArrayBuffer>;
     const parser = new FitParser({
       mode: 'both',
@@ -28,6 +29,10 @@ function toActivityData(data: any): ActivityData {
   };
 }
 
+function dateStr(v: any): string | undefined {
+  return v instanceof Date ? v.toISOString() : typeof v === 'string' ? v : undefined;
+}
+
 function toFileId(f: any): FileIdInfo | null {
   if (!f) return null;
   return {
@@ -35,7 +40,7 @@ function toFileId(f: any): FileIdInfo | null {
     manufacturer: typeof f.manufacturer === 'string' ? f.manufacturer : undefined,
     product: typeof f.product === 'number' ? f.product : undefined,
     serialNumber: typeof f.serial_number === 'number' ? f.serial_number : undefined,
-    timeCreated: typeof f.time_created === 'string' ? f.time_created : undefined,
+    timeCreated: dateStr(f.time_created),
     productName: typeof f.product_name === 'string' ? f.product_name : undefined,
   };
 }
@@ -43,7 +48,7 @@ function toFileId(f: any): FileIdInfo | null {
 function toSession(s: any): SessionInfo | null {
   if (!s) return null;
   return {
-    startTime: typeof s.start_time === 'string' ? s.start_time : undefined,
+    startTime: dateStr(s.start_time),
     totalElapsedTime: num(s.total_elapsed_time),
     totalTimerTime: num(s.total_timer_time),
     totalDistance: num(s.total_distance),
@@ -69,7 +74,7 @@ function num(v: any): number | undefined {
 
 function toRecords(records: any[]): ActivityRecord[] {
   return records.map((r) => ({
-    timestamp: typeof r.timestamp === 'string' ? r.timestamp : undefined,
+    timestamp: dateStr(r.timestamp),
     positionLat: num(r.position_lat),
     positionLong: num(r.position_long),
     distance: num(r.distance),

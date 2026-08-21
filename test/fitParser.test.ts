@@ -32,6 +32,14 @@ describe('fitParser', () => {
     assert.ok(Math.abs((data.records[0].speed ?? 0) - 19.8) < 0.05);
     assert.equal(data.records[0].power, 200);
     assert.equal(data.records[0].temperature, 29);
+
+    assert.ok(data.fileId.timeCreated);
+    assert.ok(data.session.startTime);
+    assert.equal(data.records[0].timestamp, '2026-08-21T00:21:48.000Z');
+    assert.equal(data.records[2].timestamp, '2026-08-21T00:21:50.000Z');
+    assert.equal(data.records[0].altitude, 420);
+    assert.equal(data.session.totalCalories, 300);
+    assert.equal(data.records[0].cadence, 80);
   });
 
   it('rejects non-FIT input with a readable error', async () => {
