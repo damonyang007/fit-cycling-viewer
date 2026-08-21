@@ -26,7 +26,8 @@ export class FitPanel {
   ): FitPanel {
     const column = vscode.window.activeTextEditor ? vscode.ViewColumn.Beside : vscode.ViewColumn.One;
     if (FitPanel.current) {
-      FitPanel.current.update(activity, device);
+      FitPanel.current.update(activity, device, handlers, locale);
+      FitPanel.current.panel.title = activityTitle(activity);
       FitPanel.current.panel.reveal(column);
       return FitPanel.current;
     }
@@ -106,10 +107,13 @@ export class FitPanel {
     }
   }
 
-  public update(activity: ActivityData, device: FileIdInfo | null): void {
+  public update(activity: ActivityData, device: FileIdInfo | null, handlers?: PanelHandlers, locale?: string): void {
     this.activity = activity;
     this.device = device;
+    if (handlers) this.handlers = handlers;
+    if (locale !== undefined) this.locale = locale;
     this.post({ type: 'activityData', activity, device, locale: this.locale });
+    this.panel.title = activityTitle(activity);
   }
 
   public sendError(message: string): void {
@@ -136,4 +140,8 @@ function getNonce(): string {
     text += possible.charAt(Math.floor(Math.random() * possible.length));
   }
   return text;
+}
+
+function activityTitle(activity: ActivityData): string {
+  return activity.fileId?.productName ? `FIT: ${activity.fileId.productName}` : 'FIT Activity';
 }

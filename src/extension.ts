@@ -39,8 +39,20 @@ async function preview(context: vscode.ExtensionContext, uri?: vscode.Uri): Prom
     const device = getFileIdInfo(Buffer.from(await vscode.workspace.fs.readFile(target)));
     const locale = currentLocale();
     const panel = FitPanel.createOrShow(context.extensionUri, activity, device, {
-      onExportGpx: async () => saveExport(target, activity, 'gpx'),
-      onExportCsv: async () => saveExport(target, activity, 'csv'),
+      onExportGpx: async () => {
+        try {
+          await saveExport(target, activity, 'gpx');
+        } catch (e) {
+          panel.sendError(vscode.l10n.t('Export failed: {0}', e instanceof Error ? e.message : String(e)));
+        }
+      },
+      onExportCsv: async () => {
+        try {
+          await saveExport(target, activity, 'csv');
+        } catch (e) {
+          panel.sendError(vscode.l10n.t('Export failed: {0}', e instanceof Error ? e.message : String(e)));
+        }
+      },
       onEditDevice: async (edit) => {
         try {
           await applyEditToFile(target.fsPath, edit);

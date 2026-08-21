@@ -227,6 +227,7 @@
         state.t = (msg.locale === 'zh-cn' ? I18N.zh : I18N.en);
         state.data = msg.activity;
         state.device = msg.device;
+        if (state.chart) { state.chart.dispose(); }
         state.chart = null;
         state.map = null;
         state.route = null;

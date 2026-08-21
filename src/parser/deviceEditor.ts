@@ -139,7 +139,7 @@ export function patchFileId(buf: Buffer, loc: FileIdLocation | null, edit: Devic
 
   if (loc.hasFileCrc) {
     const end = loc.headerSize + loc.dataSize;
-    const crc = FitEncoder.calculateCRC(out.subarray(loc.headerSize, end));
+    const crc = FitEncoder.calculateCRC(out.subarray(0, end));
     out.writeUInt16LE(crc, end);
   }
 
@@ -151,7 +151,11 @@ export async function applyEditToFile(filePath: string, edit: DeviceEdit): Promi
   const loc = locateFileId(buf);
   if (!loc) throw new Error('no file_id message found in FIT file');
   const patched = patchFileId(buf, loc, edit);
-  await fs.writeFile(filePath + '.bak', buf);
+  try {
+    await fs.access(filePath + '.bak');
+  } catch {
+    await fs.writeFile(filePath + '.bak', buf);
+  }
   await fs.writeFile(filePath, patched);
 }
 

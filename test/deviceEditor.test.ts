@@ -17,6 +17,21 @@ function parseStrict(buf: Buffer): Promise<any> {
   });
 }
 
+function buildFitWith12ByteHeader(): Buffer {
+  const base = buildSyntheticFit();
+  const headerSize = base[0];
+  const dataSize = base.readUInt32LE(4);
+  const data = base.subarray(headerSize, headerSize + dataSize);
+  const header = Buffer.alloc(12);
+  base.copy(header, 0, 0, 12);
+  header[0] = 0x0c;
+  const body = Buffer.concat([header, data]);
+  const crc = FitEncoder.calculateCRC(body);
+  const out = Buffer.concat([body, Buffer.alloc(2)]);
+  out.writeUInt16LE(crc, body.length);
+  return out;
+}
+
 describe('deviceEditor', () => {
   it('locates the first file_id message in a synthetic FIT file', () => {
     const buf = buildSyntheticFit();
@@ -91,5 +106,14 @@ describe('deviceEditor', () => {
     assert.equal(info.product, 50);
     assert.equal(info.productName, 'C706_25962');
     assert.equal(info.maxNameLength, 15);
+  });
+
+  it('keeps file valid when header is 12 bytes (no header CRC)', async () => {
+    const buf = buildFitWith12ByteHeader();
+    const loc = locateFileId(buf);
+    assert.ok(loc);
+    const patched = patchFileId(buf, loc, { manufacturer: 1, product: 3121 });
+    const data = await parseStrict(patched);
+    assert.equal(data.file_ids[0].manufacturer, 'garmin');
   });
 });
