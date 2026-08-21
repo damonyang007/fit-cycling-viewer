@@ -66,7 +66,7 @@ fit-cycling-viewer/
 │   ├── fixtures/
 │   │   └── sample.fit        # MAGENE_C706 导出文件（脱敏样本）
 │   └── *.test.ts             # 解析/导出/设备修改单元测试
-└── package.json              # contributes: commands, menus, customEditors? → 用命令+菜单，不用 customEditor
+└── package.json              # contributes: commands + menus (explorer/context, editor/title)，不注册 customEditor
 ```
 
 ## 数据流
