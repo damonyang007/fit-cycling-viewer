@@ -1,0 +1,85 @@
+{
+  "name": "fit-cycling-viewer",
+  "displayName": "FIT Cycling Data Viewer",
+  "description": "Preview, export and fix .fit files from Magene and iGPSPORT bike computers",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCommand:fitViewer.preview",
+    "onCommand:fitViewer.exportGpx",
+    "onCommand:fitViewer.exportCsv"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "fitViewer.preview",
+        "title": "%fitViewer.preview.title%",
+        "category": "%fitViewer.category%",
+        "icon": "$(chart-line)"
+      },
+      {
+        "command": "fitViewer.exportGpx",
+        "title": "%fitViewer.exportGpx.title%",
+        "category": "%fitViewer.category%"
+      },
+      {
+        "command": "fitViewer.exportCsv",
+        "title": "%fitViewer.exportCsv.title%",
+        "category": "%fitViewer.category%"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "fitViewer.preview",
+          "when": "resourceExtname == .fit",
+          "group": "navigation"
+        },
+        {
+          "command": "fitViewer.exportGpx",
+          "when": "resourceExtname == .fit",
+          "group": "navigation"
+        },
+        {
+          "command": "fitViewer.exportCsv",
+          "when": "resourceExtname == .fit",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "fitViewer.preview",
+          "when": "resourceExtname == .fit",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "node esbuild.mjs",
+    "compile:test": "node esbuild.mjs --test",
+    "check-types": "tsc --noEmit",
+    "test": "npm run compile:test && node --test out-test/",
+    "watch": "node esbuild.mjs --watch",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "fit-file-parser": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.99.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
