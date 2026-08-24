@@ -15,6 +15,8 @@
       nameTooLong: '设备名过长', start: '开始',
       cycling: '骑行', running: '跑步', activity: '活动',
       lightMap: '浅色底图', darkMap: '深色底图',
+      laps: '圈速', lapTime: '圈时', axisDistance: '距离', axisTime: '时间', axisIndex: '序号',
+      compare: '与当前活动对比', compareClear: '清除对比',
     },
     en: {
       duration: 'Duration', distance: 'Distance', avgSpeed: 'Avg Speed', maxSpeed: 'Max Speed',
@@ -29,6 +31,8 @@
       nameTooLong: 'Device name too long', start: 'Start',
       cycling: 'Cycling', running: 'Running', activity: 'Activity',
       lightMap: 'Light map', darkMap: 'Dark map',
+      laps: 'Laps', lapTime: 'Lap Time', axisDistance: 'Distance', axisTime: 'Time', axisIndex: 'Index',
+      compare: 'Compare with current', compareClear: 'Clear compare',
     },
   };
 
@@ -79,6 +83,13 @@
     tileLayer: null,
     route: null,
     darkTiles: true,
+    axisMode: 'distance',
+    activeMetric: 'speed',
+    seriesX: null,
+    seriesRecIdx: null,
+    highlight: null,
+    compare: null,
+    compareRoute: null,
   };
 
   function icon(name) {
@@ -161,8 +172,14 @@
       '  <div class="card-head">',
       '    <span class="card-title">' + icon('activity') + 'Data</span>',
       '    <div class="seg-tabs" id="seg-tabs">' +
-      Object.keys(METRIC_META).map(function (k, i) {
-        return '<button class="seg-tab' + (i === 0 ? ' active' : '') + '" data-tab="' + k + '">' + icon(k === 'heartRate' ? 'heart' : k === 'power' ? 'bolt' : k === 'altitude' ? 'mountain' : 'gauge') + state.t[k] + '</button>';
+      ['speed', 'heartRate', 'power', 'altitude', 'laps'].map(function (k, i) {
+        const ic = k === 'laps' ? 'repeat' : (k === 'heartRate' ? 'heart' : k === 'power' ? 'bolt' : k === 'altitude' ? 'mountain' : 'gauge');
+        return '<button class="seg-tab' + (i === 0 ? ' active' : '') + '" data-tab="' + k + '">' + icon(ic) + state.t[k] + '</button>';
+      }).join('') +
+      '    </div>',
+      '    <div class="seg-tabs" id="axis-tabs">' +
+      ['distance', 'time', 'index'].map(function (m) {
+        return '<button class="seg-tab axis-tab' + (m === 'distance' ? ' active' : '') + '" data-axis="' + m + '">' + state.t['axis' + m[0].toUpperCase() + m.slice(1)] + '</button>';
       }).join('') +
       '    </div>',
       '    <span class="chart-unit" id="chart-unit">' + METRIC_META.speed.unit + '</span>',
@@ -266,18 +283,57 @@
   }
 
   function bindTabs() {
-    document.querySelectorAll('.seg-tab').forEach(function (tab) {
+    document.querySelectorAll('.seg-tab[data-tab]').forEach(function (tab) {
       tab.addEventListener('click', function () {
-        document.querySelectorAll('.seg-tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.seg-tab[data-tab]').forEach(function (t) { t.classList.remove('active'); });
         tab.classList.add('active');
-        initChart(tab.dataset.tab);
+        const key = tab.dataset.tab;
+        state.activeMetric = key;
+        document.getElementById('axis-tabs').style.display = key === 'laps' ? 'none' : '';
+        if (key === 'laps') {
+          initLapsChart();
+        } else {
+          initChart(key);
+        }
+      });
+    });
+    document.querySelectorAll('.axis-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.axis-tab').forEach(function (b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        state.axisMode = btn.dataset.axis;
+        initChart(state.activeMetric);
       });
     });
   }
 
-  function chartSeries(key) {
-    const recs = (state.data.records || []).filter(function (r) { return r[key] !== undefined; });
-    return recs.map(function (r) { return r[key]; });
+  function firstTimestamp(records) {
+    for (const r of records) {
+      if (r.timestamp) return new Date(r.timestamp).getTime();
+    }
+    return 0;
+  }
+
+  function buildSeries(key) {
+    const records = state.data.records || [];
+    const t0 = firstTimestamp(records);
+    const xs = [];
+    const recIdx = [];
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      if (r[key] === undefined) continue;
+      if (state.axisMode === 'distance') {
+        if (r.distance === undefined) continue;
+        xs.push(Math.round(r.distance / 10) / 100);
+      } else if (state.axisMode === 'time') {
+        if (!r.timestamp) continue;
+        xs.push(Math.round((new Date(r.timestamp).getTime() - t0) / 100) / 10);
+      } else {
+        xs.push(i);
+      }
+      recIdx.push(i);
+    }
+    return { xs, recIdx };
   }
 
   function initChart(key) {
@@ -285,9 +341,15 @@
     if (!el) return;
     const unitEl = document.getElementById('chart-unit');
     if (unitEl) unitEl.textContent = METRIC_META[key].unit;
-    if (!state.chart) state.chart = echarts.init(el);
-    const data = chartSeries(key);
-    if (data.length === 0) {
+    if (!state.chart) {
+      state.chart = echarts.init(el);
+      state.chart.on('updateAxisPointer', onAxisPointer);
+      state.chart.on('globalout', hideHighlight);
+    }
+    const { xs, recIdx } = buildSeries(key);
+    state.seriesX = xs;
+    state.seriesRecIdx = recIdx;
+    if (xs.length === 0) {
       state.chart.clear();
       state.chart.setOption({
         title: { text: state.t.noData, left: 'center', top: 'middle', textStyle: { fontSize: 13, color: '#8a93a6', fontWeight: 400 } },
@@ -295,15 +357,21 @@
       return;
     }
     const color = METRIC_META[key].color;
+    const data = xs.map(function (x, i) { return [x, state.data.records[recIdx[i]][key]]; });
+    const isTime = state.axisMode === 'time';
     state.chart.setOption({
       animation: false,
       grid: { left: 52, right: 18, top: 18, bottom: 30 },
       xAxis: {
-        type: 'category',
-        data: data.map(function (_, i) { return i; }),
+        type: 'value',
         axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
         axisTick: { show: false },
-        axisLabel: { color: '#8a93a6', fontSize: 11 },
+        axisLabel: {
+          color: '#8a93a6',
+          fontSize: 11,
+          formatter: isTime ? function (v) { return fmtClockSec(v); } : function (v) { return state.axisMode === 'distance' ? v + ' km' : v; },
+        },
+        splitLine: { show: false },
       },
       yAxis: {
         type: 'value',
@@ -324,6 +392,8 @@
         data: data,
         showSymbol: false,
         smooth: 0.25,
+        sampling: 'lttb',
+        large: true,
         lineStyle: { width: 2.5, color: color },
         areaStyle: {
           color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -333,6 +403,107 @@
         },
       }],
     });
+  }
+
+  function fmtClockSec(v) {
+    const sec = Math.max(0, Math.round(v));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+    return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+  }
+
+  function onAxisPointer(e) {
+    const info = e.axesInfo && e.axesInfo[0];
+    if (!info || state.activeMetric === 'laps') return;
+    const x = info.value;
+    const xs = state.seriesX;
+    if (!xs || xs.length === 0) return;
+    let lo = 0, hi = xs.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] < x) lo = mid + 1; else hi = mid;
+    }
+    const recIdx = state.seriesRecIdx[lo];
+    const rec = state.data.records[recIdx];
+    if (!rec || rec.positionLat === undefined) return;
+    if (!state.map) return;
+    if (!state.highlight) {
+      state.highlight = L.circleMarker([rec.positionLat, rec.positionLong], {
+        radius: 7, color: '#ffffff', weight: 2, fillColor: '#ffd166', fillOpacity: 1, interactive: false,
+      }).addTo(state.map);
+    } else {
+      state.highlight.setLatLng([rec.positionLat, rec.positionLong]);
+    }
+  }
+
+  function hideHighlight() {
+    if (state.highlight && state.map) {
+      state.map.removeLayer(state.highlight);
+      state.highlight = null;
+    }
+  }
+
+  function initLapsChart() {
+    const el = document.getElementById('chart');
+    if (!el) return;
+    const unitEl = document.getElementById('chart-unit');
+    if (unitEl) unitEl.textContent = 'km/h';
+    if (!state.chart) state.chart = echarts.init(el);
+    const laps = (state.data.laps || []).filter(function (l) { return l.totalDistance !== undefined && l.totalDistance > 0; });
+    hideHighlight();
+    if (laps.length === 0) {
+      state.chart.clear();
+      state.chart.setOption({
+        title: { text: state.t.noData, left: 'center', top: 'middle', textStyle: { fontSize: 13, color: '#8a93a6', fontWeight: 400 } },
+      });
+      return;
+    }
+    const bars = laps.map(function (l, i) {
+      return { value: l.avgSpeed !== undefined ? Math.round(l.avgSpeed * 10) / 10 : 0, itemStyle: { color: lapColor(i, laps.length) } };
+    });
+    state.chart.setOption({
+      animation: false,
+      grid: { left: 52, right: 18, top: 18, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        data: laps.map(function (_, i) { return i + 1; }),
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#8a93a6', fontSize: 11 },
+      },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+        axisLabel: { color: '#8a93a6', fontSize: 11 },
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#1c2230',
+        borderColor: 'rgba(255,255,255,0.12)',
+        textStyle: { color: '#e8ecf4', fontSize: 12 },
+        formatter: function (params) {
+          const l = laps[params[0].dataIndex];
+          const lines = [state.t.avgSpeed + ': ' + (Math.round(l.avgSpeed * 10) / 10) + ' km/h'];
+          if (l.totalTimerTime !== undefined) lines.push(state.t.lapTime + ': ' + fmtDuration(l.totalTimerTime));
+          if (l.totalDistance !== undefined) lines.push(state.t.distance + ': ' + (l.totalDistance / 1000).toFixed(2) + ' km');
+          if (l.avgHeartRate !== undefined) lines.push(state.t.avgHr + ': ' + l.avgHeartRate + ' bpm');
+          return lines.join('<br>');
+        },
+      },
+      series: [{
+        type: 'bar',
+        name: state.t.laps,
+        data: bars,
+        barMaxWidth: 26,
+        itemStyle: { borderRadius: [4, 4, 0, 0] },
+      }],
+    });
+  }
+
+  function lapColor(i, n) {
+    const hue = 210 - Math.round((i / Math.max(1, n - 1)) * 60);
+    return 'hsl(' + hue + ', 85%, 60%)';
   }
 
   function initMap() {
@@ -365,7 +536,12 @@
       el.insertAdjacentHTML('afterbegin', '<div class="msg-box error-box">' + state.t.noGps + '</div>');
       return;
     }
-    const latlngs = pts.map(function (p) { return [p.positionLat, p.positionLong]; });
+    let latlngs = pts.map(function (p) { return [p.positionLat, p.positionLong]; });
+    if (latlngs.length > 4000) {
+      const step = Math.ceil(latlngs.length / 4000);
+      latlngs = latlngs.filter(function (_, i) { return i % step === 0; });
+      latlngs.push([pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong]);
+    }
     L.polyline(latlngs, { color: 'rgba(255,255,255,0.25)', weight: 6, opacity: 0.8 }).addTo(state.map);
     state.route = L.polyline(latlngs, { color: '#4da3ff', weight: 3.5, opacity: 0.95 }).addTo(state.map);
     state.map.fitBounds(state.route.getBounds(), { padding: [24, 24] });
