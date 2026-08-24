@@ -14,7 +14,7 @@
       noData: '文件不包含活动数据', noGps: '无 GPS 数据', editOk: '修改成功，已备份原文件为 .fit.bak',
       nameTooLong: '设备名过长', start: '开始',
       cycling: '骑行', running: '跑步', activity: '活动',
-      lightMap: '浅色底图', darkMap: '深色底图',
+      lightMap: '浅色底图', darkMap: '深色底图', amap: '高德地图',
       laps: '圈速', lapTime: '圈时', axisDistance: '距离', axisTime: '时间', axisIndex: '序号',
       compare: '与当前活动对比', compareClear: '清除对比',
     },
@@ -30,7 +30,7 @@
       noData: 'File contains no activity data', noGps: 'No GPS data', editOk: 'Saved. Original backed up to .fit.bak',
       nameTooLong: 'Device name too long', start: 'Start',
       cycling: 'Cycling', running: 'Running', activity: 'Activity',
-      lightMap: 'Light map', darkMap: 'Dark map',
+      lightMap: 'Light map', darkMap: 'Dark map', amap: 'AMap',
       laps: 'Laps', lapTime: 'Lap Time', axisDistance: 'Distance', axisTime: 'Time', axisIndex: 'Index',
       compare: 'Compare with current', compareClear: 'Clear compare',
     },
@@ -73,6 +73,66 @@
   const DARK_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
   const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
   const LIGHT_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  const AMAP_TILES = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+  const AMAP_ATTR = '&copy; <a href="https://www.amap.com/">高德地图 AMap</a>';
+
+  const PROVIDERS = ['carto-dark', 'carto-light', 'amap'];
+
+  function providerTileUrl(provider) {
+    if (provider === 'amap') return AMAP_TILES;
+    return provider === 'carto-light' ? LIGHT_TILES : DARK_TILES;
+  }
+
+  function providerAttr(provider) {
+    if (provider === 'amap') return AMAP_ATTR;
+    return provider === 'carto-light' ? LIGHT_ATTR : DARK_ATTR;
+  }
+
+  function providerLabel(provider) {
+    if (provider === 'amap') return state.t.amap;
+    return provider === 'carto-light' ? state.t.darkMap : state.t.lightMap;
+  }
+
+  // WGS-84 → GCJ-02 (for AMap tiles)
+  const GCJ_A = 6378245.0, GCJ_EE = 0.00669342162296594323;
+
+  function gcjOutOfChina(lat, lon) {
+    return lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271;
+  }
+
+  function gcjTransformLat(x, y) {
+    let r = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+    r += (20 * Math.sin(y * Math.PI) + 40 * Math.sin(y / 3 * Math.PI)) * 2 / 3;
+    r += (160 * Math.sin(y / 12 * Math.PI) + 320 * Math.sin(y * Math.PI / 30)) * 2 / 3;
+    return r;
+  }
+
+  function gcjTransformLon(x, y) {
+    let r = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    r += (20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2 / 3;
+    r += (20 * Math.sin(x * Math.PI) + 40 * Math.sin(x / 3 * Math.PI)) * 2 / 3;
+    r += (150 * Math.sin(x / 12 * Math.PI) + 300 * Math.sin(x / 30 * Math.PI)) * 2 / 3;
+    return r;
+  }
+
+  function wgs2gcj(lat, lon) {
+    if (gcjOutOfChina(lat, lon)) return [lat, lon];
+    let dLat = gcjTransformLat(lon - 105, lat - 35);
+    let dLon = gcjTransformLon(lon - 105, lat - 35);
+    const radLat = lat / 180 * Math.PI;
+    let magic = Math.sin(radLat);
+    magic = 1 - GCJ_EE * magic * magic;
+    const sqrtMagic = Math.sqrt(magic);
+    dLat = (dLat * 180) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * Math.PI);
+    dLon = (dLon * 180) / (GCJ_A / sqrtMagic * Math.cos(radLat) * Math.PI);
+    return [lat + dLat, lon + dLon];
+  }
+
+  function projectLatLngs(latlngs) {
+    if (state.mapProvider !== 'amap') return latlngs;
+    return latlngs.map(function (p) { return wgs2gcj(p[0], p[1]); });
+  }
 
   const state = {
     t: I18N.zh,
@@ -82,7 +142,7 @@
     map: null,
     tileLayer: null,
     route: null,
-    darkTiles: true,
+    mapProvider: 'carto-dark',
     axisMode: 'distance',
     activeMetric: 'speed',
     seriesX: null,
@@ -196,7 +256,7 @@
       '    <button class="btn ghost" id="btn-compare-clear">' + icon('activity') + state.t.compareClear + '</button>',
       '  </div>',
       '  <div class="map-wrap">',
-      '    <button class="btn ghost map-toggle" id="btn-map-toggle">' + icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap) + '</button>',
+      '    <button class="btn ghost map-toggle" id="btn-map-toggle">' + icon(state.mapProvider === 'carto-dark' ? 'sun' : state.mapProvider === 'carto-light' ? 'moon' : 'activity') + providerLabel(state.mapProvider) + '</button>',
       '    <div id="map" class="map"></div>',
       '  </div>',
       '</section>',
@@ -432,12 +492,13 @@
     const rec = state.data.records[recIdx];
     if (!rec || rec.positionLat === undefined) return;
     if (!state.map) return;
+    const p = projectLatLngs([[rec.positionLat, rec.positionLong]])[0];
     if (!state.highlight) {
-      state.highlight = L.circleMarker([rec.positionLat, rec.positionLong], {
+      state.highlight = L.circleMarker(p, {
         radius: 7, color: '#ffffff', weight: 2, fillColor: '#ffd166', fillOpacity: 1, interactive: false,
       }).addTo(state.map);
     } else {
-      state.highlight.setLatLng([rec.positionLat, rec.positionLong]);
+      state.highlight.setLatLng(p);
     }
   }
 
@@ -524,16 +585,18 @@
       state.map.attributionControl.setPrefix(false);
     }
     if (state.tileLayer) state.map.removeLayer(state.tileLayer);
-    state.tileLayer = L.tileLayer(state.darkTiles ? DARK_TILES : LIGHT_TILES, {
-      attribution: state.darkTiles ? DARK_ATTR : LIGHT_ATTR,
-      maxZoom: 19,
-      subdomains: 'abcd',
+    const provider = state.mapProvider;
+    state.tileLayer = L.tileLayer(providerTileUrl(provider), {
+      attribution: providerAttr(provider),
+      maxZoom: provider === 'amap' ? 18 : 19,
+      subdomains: provider === 'amap' ? '1234' : 'abcd',
     }).addTo(state.map);
     state.tileLayer.on('load', function () {
       state.map.invalidateSize();
       runMapDiag();
     });
     if (state.route) state.route.remove();
+    if (state.highlight) { state.map.removeLayer(state.highlight); state.highlight = null; }
     const pts = (state.data.records || []).filter(function (r) {
       return r.positionLat !== undefined && r.positionLong !== undefined;
     });
@@ -547,15 +610,19 @@
       latlngs = latlngs.filter(function (_, i) { return i % step === 0; });
       latlngs.push([pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong]);
     }
+    latlngs = projectLatLngs(latlngs);
     L.polyline(latlngs, { color: 'rgba(255,255,255,0.25)', weight: 6, opacity: 0.8 }).addTo(state.map);
     state.route = L.polyline(latlngs, { color: '#4da3ff', weight: 3.5, opacity: 0.95 }).addTo(state.map);
     state.map.fitBounds(state.route.getBounds(), { padding: [24, 24] });
-    L.circleMarker(latlngs[0], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#2ec27e', fillOpacity: 1 })
+    const startP = projectLatLngs([[pts[0].positionLat, pts[0].positionLong]])[0];
+    const endP = projectLatLngs([[pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong]])[0];
+    L.circleMarker(startP, { radius: 6, color: '#ffffff', weight: 2, fillColor: '#2ec27e', fillOpacity: 1 })
       .addTo(state.map)
       .bindTooltip('Start', { direction: 'top' });
-    L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#ff5f6d', fillOpacity: 1 })
+    L.circleMarker(endP, { radius: 6, color: '#ffffff', weight: 2, fillColor: '#ff5f6d', fillOpacity: 1 })
       .addTo(state.map)
       .bindTooltip('End', { direction: 'top' });
+    drawCompare();
     setTimeout(function () { if (state.map) state.map.invalidateSize(); }, 300);
   }
 
@@ -564,6 +631,11 @@
     var el = document.getElementById('map');
     var first = (state.data.records || []).filter(function (r) { return r.positionLat !== undefined; })[0];
     if (!map || !el || !first) return;
+    var diag = document.getElementById('map-diag');
+    if (state.mapProvider === 'amap') {
+      if (diag) diag.textContent = 'AMap';
+      return;
+    }
     var latlng = L.latLng(first.positionLat, first.positionLong);
     var cp = map.latLngToContainerPoint(latlng);
     var tile = document.querySelector('.leaflet-tile');
@@ -598,19 +670,13 @@
   }
 
   function toggleMapStyle() {
-    state.darkTiles = !state.darkTiles;
+    const idx = PROVIDERS.indexOf(state.mapProvider);
+    state.mapProvider = PROVIDERS[(idx + 1) % PROVIDERS.length];
     const btn = document.getElementById('btn-map-toggle');
-    btn.innerHTML = icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap);
+    const nextProvider = state.mapProvider;
+    btn.innerHTML = icon(nextProvider === 'carto-dark' ? 'sun' : nextProvider === 'carto-light' ? 'moon' : 'activity') + providerLabel(nextProvider);
     if (state.map) {
-      const center = state.map.getCenter();
-      const zoom = state.map.getZoom();
-      state.map.removeLayer(state.tileLayer);
-      state.tileLayer = L.tileLayer(state.darkTiles ? DARK_TILES : LIGHT_TILES, {
-        attribution: state.darkTiles ? DARK_ATTR : LIGHT_ATTR,
-        maxZoom: 19,
-        subdomains: 'abcd',
-      }).addTo(state.map);
-      state.map.setView(center, zoom);
+      initMap();
     }
   }
 
@@ -628,6 +694,7 @@
       latlngs = latlngs.filter(function (_, i) { return i % step === 0; });
       latlngs.push([pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong]);
     }
+    latlngs = projectLatLngs(latlngs);
     state.compareRoute = L.polyline(latlngs, { color: '#ffab40', weight: 3, opacity: 0.95, dashArray: '6 6' }).addTo(state.map);
   }
 
