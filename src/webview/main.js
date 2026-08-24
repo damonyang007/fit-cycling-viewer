@@ -134,6 +134,16 @@
     return latlngs.map(function (p) { return wgs2gcj(p[0], p[1]); });
   }
 
+  function isChinaPoint(lat, lon) {
+    return lon > 72.004 && lon < 137.8347 && lat > 0.8293 && lat < 55.8271;
+  }
+
+  function defaultProvider() {
+    const first = (state.data.records || []).find(function (r) { return r.positionLat !== undefined; });
+    if (first && isChinaPoint(first.positionLat, first.positionLong)) return 'amap';
+    return 'carto-dark';
+  }
+
   const state = {
     t: I18N.zh,
     data: null,
@@ -142,7 +152,7 @@
     map: null,
     tileLayer: null,
     route: null,
-    mapProvider: 'carto-dark',
+    mapProvider: 'amap',
     axisMode: 'distance',
     activeMetric: 'speed',
     seriesX: null,
@@ -746,6 +756,7 @@
         state.highlight = null;
         state.axisMode = 'distance';
         state.activeMetric = 'speed';
+        state.mapProvider = defaultProvider();
         if (state.chart) { state.chart.dispose(); state.chart = null; }
         state.map = null;
         state.tileLayer = null;
