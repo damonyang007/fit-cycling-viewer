@@ -172,6 +172,7 @@
       '<section class="card">',
       '  <div class="card-head">',
       '    <span class="card-title">' + icon('pin') + state.t.map + '</span>',
+      '    <span id="map-diag" class="chart-unit"></span>',
       '  </div>',
       '  <div class="map-wrap">',
       '    <button class="btn ghost map-toggle" id="btn-map-toggle">' + icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap) + '</button>',
@@ -338,7 +339,12 @@
     const el = document.getElementById('map');
     if (!el) return;
     if (!state.map) {
-      state.map = L.map(el, { zoomControl: true });
+      state.map = L.map(el, {
+        zoomControl: true,
+        zoomAnimation: false,
+        fadeAnimation: false,
+        markerZoomAnimation: false,
+      });
       state.map.attributionControl.setPrefix(false);
     }
     if (state.tileLayer) state.map.removeLayer(state.tileLayer);
@@ -347,6 +353,10 @@
       maxZoom: 19,
       subdomains: 'abcd',
     }).addTo(state.map);
+    state.tileLayer.on('load', function () {
+      state.map.invalidateSize();
+      runMapDiag();
+    });
     if (state.route) state.route.remove();
     const pts = (state.data.records || []).filter(function (r) {
       return r.positionLat !== undefined && r.positionLong !== undefined;
@@ -365,6 +375,33 @@
     L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#ff5f6d', fillOpacity: 1 })
       .addTo(state.map)
       .bindTooltip('End', { direction: 'top' });
+    setTimeout(function () { if (state.map) state.map.invalidateSize(); }, 300);
+  }
+
+  function runMapDiag() {
+    var map = state.map;
+    var el = document.getElementById('map');
+    var first = (state.data.records || []).filter(function (r) { return r.positionLat !== undefined; })[0];
+    if (!map || !el || !first) return;
+    var latlng = L.latLng(first.positionLat, first.positionLong);
+    var cp = map.latLngToContainerPoint(latlng);
+    var tile = document.querySelector('.leaflet-tile');
+    if (!tile) return;
+    var tm = tile.src.match(/\/(\d+)\/(\d+)\/(\d+)(@2x)?\.png/);
+    if (!tm) return;
+    var z = +tm[1], tx = +tm[2], ty = +tm[3];
+    var n = Math.pow(2, z), scale = 256 * n;
+    var globPx = (latlng.lng + 180) / 360 * scale;
+    var globPy = (1 - Math.asinh(Math.tan(latlng.lat * Math.PI / 180)) / Math.PI) / 2 * scale;
+    var tRect = tile.getBoundingClientRect();
+    var mRect = el.getBoundingClientRect();
+    var ex = (tRect.left - mRect.left) + (globPx - tx * 256);
+    var ey = (tRect.top - mRect.top) + (globPy - ty * 256);
+    var dx = cp.x - ex, dy = cp.y - ey;
+    var diag = document.getElementById('map-diag');
+    if (diag) {
+      diag.textContent = 'DIAG dx=' + dx.toFixed(1) + ' dy=' + dy.toFixed(1) + ' dpr=' + window.devicePixelRatio + ' size=' + map.getSize().x + 'x' + map.getSize().y + ' z=' + map.getZoom() + ' tiles=' + document.querySelectorAll('.leaflet-tile').length;
+    }
   }
 
   function toggleMapStyle() {
@@ -383,6 +420,10 @@
       state.map.setView(center, zoom);
     }
   }
+
+  window.addEventListener('resize', function () {
+    if (state.map) state.map.invalidateSize();
+  });
 
   window.addEventListener('message', function (event) {
     const msg = event.data;
