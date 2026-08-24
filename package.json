@@ -15,7 +15,8 @@
   "activationEvents": [
     "onCommand:fitViewer.preview",
     "onCommand:fitViewer.exportGpx",
-    "onCommand:fitViewer.exportCsv"
+    "onCommand:fitViewer.exportCsv",
+    "onCommand:fitViewer.compareWith"
   ],
   "contributes": {
     "commands": [
@@ -34,6 +35,11 @@
         "command": "fitViewer.exportCsv",
         "title": "%fitViewer.exportCsv.title%",
         "category": "%fitViewer.category%"
+      },
+      {
+        "command": "fitViewer.compareWith",
+        "title": "%fitViewer.compareWith.title%",
+        "category": "%fitViewer.category%"
       }
     ],
     "menus": {
@@ -50,6 +56,11 @@
         },
         {
           "command": "fitViewer.exportCsv",
+          "when": "resourceExtname == .fit",
+          "group": "navigation"
+        },
+        {
+          "command": "fitViewer.compareWith",
           "when": "resourceExtname == .fit",
           "group": "navigation"
         }

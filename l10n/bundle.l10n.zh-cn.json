@@ -2,5 +2,6 @@
   "Failed to preview FIT file: {0}": "FIT 文件预览失败：{0}",
   "Export failed: {0}": "导出失败：{0}",
   "Edit failed: {0}": "修改失败：{0}",
-  "Exported to {0}": "已导出到 {0}"
+  "Exported to {0}": "已导出到 {0}",
+  "Open a preview first, then compare another FIT file.": "请先打开一个活动预览，再对比另一个 FIT 文件。"
 }

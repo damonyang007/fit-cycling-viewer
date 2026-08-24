@@ -191,6 +191,10 @@
       '    <span class="card-title">' + icon('pin') + state.t.map + '</span>',
       '    <span id="map-diag" class="chart-unit"></span>',
       '  </div>',
+      '  <div class="compare-bar" id="compare-bar" style="display:none">',
+      '    <span class="compare-chip"><span class="compare-dot"></span><span id="compare-label"></span></span>',
+      '    <button class="btn ghost" id="btn-compare-clear">' + icon('activity') + state.t.compareClear + '</button>',
+      '  </div>',
       '  <div class="map-wrap">',
       '    <button class="btn ghost map-toggle" id="btn-map-toggle">' + icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap) + '</button>',
       '    <div id="map" class="map"></div>',
@@ -252,6 +256,7 @@
     const saveBtn = document.getElementById('btn-save');
     if (saveBtn) saveBtn.addEventListener('click', onSaveDevice);
     document.getElementById('btn-map-toggle').addEventListener('click', toggleMapStyle);
+    document.getElementById('btn-compare-clear').addEventListener('click', clearCompare);
   }
 
   function onSaveDevice() {
@@ -597,6 +602,49 @@
     }
   }
 
+  function drawCompare() {
+    if (state.compareRoute && state.map) state.map.removeLayer(state.compareRoute);
+    state.compareRoute = null;
+    if (!state.compare || !state.map) return;
+    const pts = (state.compare.records || []).filter(function (r) {
+      return r.positionLat !== undefined && r.positionLong !== undefined;
+    });
+    if (pts.length < 2) return;
+    let latlngs = pts.map(function (p) { return [p.positionLat, p.positionLong]; });
+    if (latlngs.length > 4000) {
+      const step = Math.ceil(latlngs.length / 4000);
+      latlngs = latlngs.filter(function (_, i) { return i % step === 0; });
+      latlngs.push([pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong]);
+    }
+    state.compareRoute = L.polyline(latlngs, { color: '#ffab40', weight: 3, opacity: 0.95, dashArray: '6 6' }).addTo(state.map);
+  }
+
+  function updateCompareBar() {
+    const bar = document.getElementById('compare-bar');
+    const label = document.getElementById('compare-label');
+    if (!bar || !label) return;
+    if (!state.compare) {
+      bar.style.display = 'none';
+      return;
+    }
+    const a = state.compare;
+    const s = a.session || {};
+    const parts = [];
+    parts.push(esc((a.fileId && a.fileId.productName) || '?'));
+    if (s.totalDistance !== undefined) parts.push((s.totalDistance / 1000).toFixed(2) + ' km');
+    parts.push(fmtDuration(s.totalTimerTime !== undefined ? s.totalTimerTime : s.totalElapsedTime));
+    if (s.avgSpeed !== undefined) parts.push(s.avgSpeed.toFixed(1) + ' km/h');
+    label.textContent = parts.join(' \u00B7 ');
+    bar.style.display = 'flex';
+  }
+
+  function clearCompare() {
+    if (state.compareRoute && state.map) state.map.removeLayer(state.compareRoute);
+    state.compareRoute = null;
+    state.compare = null;
+    updateCompareBar();
+  }
+
   window.addEventListener('resize', function () {
     if (state.map) state.map.invalidateSize();
   });
@@ -609,11 +657,21 @@
         state.t = (msg.locale === 'zh-cn' ? I18N.zh : I18N.en);
         state.data = msg.activity;
         state.device = msg.device;
+        state.compare = null;
+        state.compareRoute = null;
+        state.highlight = null;
+        state.axisMode = 'distance';
+        state.activeMetric = 'speed';
         if (state.chart) { state.chart.dispose(); state.chart = null; }
         state.map = null;
         state.tileLayer = null;
         state.route = null;
         render();
+        break;
+      case 'compareData':
+        state.compare = msg.activity;
+        updateCompareBar();
+        drawCompare();
         break;
       case 'error':
         showMessage(msg.message, true);

@@ -27,13 +27,12 @@ export class FitPanel {
     const column = vscode.window.activeTextEditor ? vscode.ViewColumn.Beside : vscode.ViewColumn.One;
     if (FitPanel.current) {
       FitPanel.current.update(activity, device, handlers, locale);
-      FitPanel.current.panel.title = activityTitle(activity);
       FitPanel.current.panel.reveal(column);
       return FitPanel.current;
     }
     const panel = vscode.window.createWebviewPanel(
       FitPanel.viewType,
-      'FIT Activity',
+      activityTitle(activity),
       column,
       {
         enableScripts: true,
@@ -44,6 +43,12 @@ export class FitPanel {
     const p = new FitPanel(panel, extensionUri, activity, device, handlers, locale);
     FitPanel.current = p;
     return p;
+  }
+
+  public static addCompare(activity: ActivityData): boolean {
+    if (!FitPanel.current) return false;
+    FitPanel.current.post({ type: 'compareData', activity });
+    return true;
   }
 
   private constructor(

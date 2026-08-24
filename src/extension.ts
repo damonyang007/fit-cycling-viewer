@@ -9,8 +9,22 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('fitViewer.preview', (uri: vscode.Uri) => void preview(context, uri)),
     vscode.commands.registerCommand('fitViewer.exportGpx', (uri: vscode.Uri) => void exportFile(context, uri, 'gpx')),
-    vscode.commands.registerCommand('fitViewer.exportCsv', (uri: vscode.Uri) => void exportFile(context, uri, 'csv'))
+    vscode.commands.registerCommand('fitViewer.exportCsv', (uri: vscode.Uri) => void exportFile(context, uri, 'csv')),
+    vscode.commands.registerCommand('fitViewer.compareWith', (uri: vscode.Uri) => void compareWith(uri))
   );
+}
+
+async function compareWith(uri?: vscode.Uri): Promise<void> {
+  const target = await resolveUri(uri);
+  if (!target) return;
+  try {
+    const activity = await readActivity(target);
+    if (!FitPanel.addCompare(activity)) {
+      void vscode.window.showInformationMessage(vscode.l10n.t('Open a preview first, then compare another FIT file.'));
+    }
+  } catch (e) {
+    void vscode.window.showErrorMessage(vscode.l10n.t('Failed to preview FIT file: {0}', e instanceof Error ? e.message : String(e)));
+  }
 }
 
 async function resolveUri(uri?: vscode.Uri): Promise<vscode.Uri | undefined> {
