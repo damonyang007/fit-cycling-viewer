@@ -68,10 +68,10 @@ export class FitPanel {
     const nonce = getNonce();
     const csp = [
       "default-src 'none'",
-      `img-src ${this.panel.webview.cspSource} https://*.tile.openstreetmap.org data:`,
+      `img-src ${this.panel.webview.cspSource} https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org data:`,
       `style-src ${this.panel.webview.cspSource} 'unsafe-inline'`,
       `script-src 'nonce-${nonce}'`,
-      `connect-src https://*.tile.openstreetmap.org`,
+      `connect-src https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org`,
     ].join('; ');
     const lang = this.locale === 'zh-cn' ? 'zh-CN' : 'en';
     return `<!DOCTYPE html>

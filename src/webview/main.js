@@ -4,27 +4,31 @@
   const I18N = {
     zh: {
       duration: '时长', distance: '距离', avgSpeed: '平均速度', maxSpeed: '最大速度',
-      avgHr: '平均心率', maxHr: '最大心率', avgCad: '平均踏频', avgPower: '平均功率',
-      ascent: '累计爬升', descent: '累计下降', calories: '卡路里',
+      avgHr: '平均心率', maxHr: '最大心率', avgCad: '平均踏频', maxCad: '最大踏频',
+      avgPower: '平均功率', maxPower: '最大功率',
+      ascent: '累计爬升', descent: '累计下降', calories: '卡路里', temp: '温度',
       speed: '速度', heartRate: '心率', power: '功率', altitude: '海拔',
       map: '轨迹地图', deviceInfo: '设备信息',
       manufacturer: '制造商', product: '产品号', productName: '设备名',
       save: '保存修改', exportGpx: '导出 GPX', exportCsv: '导出 CSV',
       noData: '文件不包含活动数据', noGps: '无 GPS 数据', editOk: '修改成功，已备份原文件为 .fit.bak',
-      nameTooLong: '设备名过长',
-      speedKmh: '速度 (km/h)', hrBpm: '心率 (bpm)', powerW: '功率 (W)', altM: '海拔 (m)',
+      nameTooLong: '设备名过长', start: '开始',
+      cycling: '骑行', running: '跑步', activity: '活动',
+      lightMap: '浅色底图', darkMap: '深色底图',
     },
     en: {
       duration: 'Duration', distance: 'Distance', avgSpeed: 'Avg Speed', maxSpeed: 'Max Speed',
-      avgHr: 'Avg HR', maxHr: 'Max HR', avgCad: 'Avg Cadence', avgPower: 'Avg Power',
-      ascent: 'Ascent', descent: 'Descent', calories: 'Calories',
+      avgHr: 'Avg HR', maxHr: 'Max HR', avgCad: 'Avg Cadence', maxCad: 'Max Cadence',
+      avgPower: 'Avg Power', maxPower: 'Max Power',
+      ascent: 'Ascent', descent: 'Descent', calories: 'Calories', temp: 'Temp',
       speed: 'Speed', heartRate: 'Heart Rate', power: 'Power', altitude: 'Altitude',
       map: 'Track Map', deviceInfo: 'Device Info',
       manufacturer: 'Manufacturer', product: 'Product', productName: 'Device Name',
       save: 'Save Changes', exportGpx: 'Export GPX', exportCsv: 'Export CSV',
       noData: 'File contains no activity data', noGps: 'No GPS data', editOk: 'Saved. Original backed up to .fit.bak',
-      nameTooLong: 'Device name too long',
-      speedKmh: 'Speed (km/h)', hrBpm: 'Heart rate (bpm)', powerW: 'Power (W)', altM: 'Altitude (m)',
+      nameTooLong: 'Device name too long', start: 'Start',
+      cycling: 'Cycling', running: 'Running', activity: 'Activity',
+      lightMap: 'Light map', darkMap: 'Dark map',
     },
   };
 
@@ -35,7 +39,51 @@
     { id: 115, label: 'igpsport' },
   ];
 
-  const state = { t: I18N.zh, data: null, device: null, chart: null, map: null, route: null };
+  const ICONS = {
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18c0-6 3.5-9.5 9.5-9.5"/>',
+    gauge: '<path d="M4.5 15a8 8 0 1 1 15 0"/><path d="M12 15l3.6-4.2"/><circle cx="12" cy="15" r="1.4"/>',
+    heart: '<path d="M12 20.5s-7.5-4.7-9.3-9.4C1.4 8.4 3 5 6.6 5c2.1 0 3.8 1.1 5.4 2.9C13.6 6.1 15.3 5 17.4 5c3.6 0 5.2 3.4 3.9 6.1-1.8 4.7-9.3 9.4-9.3 9.4z"/>',
+    bolt: '<path d="M13 2L4.5 14H11l-1 8 8.5-12H12l1-8z"/>',
+    mountain: '<path d="M3 19.5L9.5 8l3.8 6.6 2.9-3.9 4.8 8.8H3z"/>',
+    flame: '<path d="M12 3c1.2 3.2-3.2 4.2-3.2 8.2a3.2 3.2 0 0 0 6.4 0c0-1.2-.5-2.2-1.2-2.9C14.8 12.2 16.5 11.2 16.5 9c3.2.8 4.5 3.1 4.5 6.2A9 9 0 0 1 12 22a9 9 0 0 1-9-9c0-4 2.5-8 9-10z"/>',
+    repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+    thermometer: '<path d="M10 4a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0V4z"/>',
+    download: '<path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M9.5 9.5V20"/>',
+    pin: '<path d="M12 21.5s-6.5-6-6.5-11.5a6.5 6.5 0 1 1 13 0C18.5 15.5 12 21.5 12 21.5z"/><circle cx="12" cy="10" r="2.2"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+    edit: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17l-1 3z"/>',
+  };
+
+  const METRIC_META = {
+    speed: { color: '#4da3ff', unit: 'km/h' },
+    heartRate: { color: '#ff5f6d', unit: 'bpm' },
+    power: { color: '#ffab40', unit: 'W' },
+    altitude: { color: '#2ec27e', unit: 'm' },
+  };
+
+  const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+  const DARK_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+  const LIGHT_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+
+  const state = {
+    t: I18N.zh,
+    data: null,
+    device: null,
+    chart: null,
+    map: null,
+    tileLayer: null,
+    route: null,
+    darkTiles: true,
+  };
+
+  function icon(name) {
+    return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
+  }
 
   function fmtDuration(sec) {
     if (sec === undefined || sec === null) return '--';
@@ -44,58 +92,119 @@
     return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
   }
 
+  function fmtClock(iso) {
+    if (!iso) return '--';
+    const d = new Date(iso);
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '--';
+    const d = new Date(iso);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
   function render() {
     const app = document.getElementById('app');
     const d = state.data;
     if (!d || (!d.session && d.records.length === 0)) {
-      app.innerHTML = '<div class="error-box">' + state.t.noData + '</div>';
+      app.innerHTML = '<div class="msg-box error-box">' + state.t.noData + '</div>';
       return;
     }
     const s = d.session || {};
-    const cards = [
-      [state.t.duration, fmtDuration(s.totalTimerTime !== undefined ? s.totalTimerTime : s.totalElapsedTime)],
-      [state.t.distance, s.totalDistance !== undefined ? (s.totalDistance / 1000).toFixed(2) + ' km' : '--'],
-      [state.t.avgSpeed, s.avgSpeed !== undefined ? s.avgSpeed.toFixed(1) + ' km/h' : '--'],
-      [state.t.maxSpeed, s.maxSpeed !== undefined ? s.maxSpeed.toFixed(1) + ' km/h' : '--'],
-      [state.t.avgHr, s.avgHeartRate !== undefined ? s.avgHeartRate + ' bpm' : '--'],
-      [state.t.maxHr, s.maxHeartRate !== undefined ? s.maxHeartRate + ' bpm' : '--'],
-      [state.t.avgCad, s.avgCadence !== undefined ? s.avgCadence + ' rpm' : '--'],
-      [state.t.avgPower, s.avgPower !== undefined ? s.avgPower + ' W' : '--'],
-      [state.t.ascent, s.totalAscent !== undefined ? s.totalAscent + ' m' : '--'],
-      [state.t.calories, s.totalCalories !== undefined ? s.totalCalories + ' kcal' : '--'],
+    const f = d.fileId || {};
+
+    const hero = [
+      { icon: 'route', color: '#4da3ff', label: state.t.distance, value: s.totalDistance !== undefined ? (s.totalDistance / 1000).toFixed(2) : '--', unit: 'km', sub: '' },
+      { icon: 'clock', color: '#7b6cff', label: state.t.duration, value: fmtDuration(s.totalTimerTime !== undefined ? s.totalTimerTime : s.totalElapsedTime), unit: '', sub: state.t.start + ' ' + fmtClock(s.startTime) },
+      { icon: 'gauge', color: '#2ec27e', label: state.t.avgSpeed, value: s.avgSpeed !== undefined ? s.avgSpeed.toFixed(1) : '--', unit: 'km/h', sub: s.maxSpeed !== undefined ? state.t.maxSpeed + ' ' + s.maxSpeed.toFixed(1) + ' km/h' : '' },
+      { icon: 'heart', color: '#ff5f6d', label: state.t.avgHr, value: s.avgHeartRate !== undefined ? s.avgHeartRate : '--', unit: 'bpm', sub: s.maxHeartRate !== undefined ? state.t.maxHr + ' ' + s.maxHeartRate + ' bpm' : '' },
     ];
 
+    const tiles = [];
+    const pushTile = (iconName, color, label, value) => {
+      if (value === undefined || value === null || value === '') return;
+      tiles.push(
+        '<div class="tile" style="--t:' + color + '">' + icon(iconName) +
+        '<div class="tile-body"><div class="tile-label">' + label + '</div><div class="tile-value">' + value + '</div></div></div>'
+      );
+    };
+    pushTile('gauge', '#4da3ff', state.t.maxSpeed, s.maxSpeed !== undefined ? s.maxSpeed.toFixed(1) + ' km/h' : undefined);
+    pushTile('repeat', '#b48cff', state.t.avgCad, s.avgCadence !== undefined ? s.avgCadence + ' rpm' : undefined);
+    pushTile('repeat', '#b48cff', state.t.maxCad, s.maxCadence !== undefined ? s.maxCadence + ' rpm' : undefined);
+    pushTile('bolt', '#ffab40', state.t.avgPower, s.avgPower !== undefined ? s.avgPower + ' W' : undefined);
+    pushTile('bolt', '#ffab40', state.t.maxPower, s.maxPower !== undefined ? s.maxPower + ' W' : undefined);
+    pushTile('mountain', '#2ec27e', state.t.ascent, s.totalAscent !== undefined ? s.totalAscent + ' m' : undefined);
+    pushTile('mountain', '#2ec27e', state.t.descent, s.totalDescent !== undefined ? s.totalDescent + ' m' : undefined);
+    pushTile('flame', '#ffd166', state.t.calories, s.totalCalories !== undefined ? s.totalCalories + ' kcal' : undefined);
+    pushTile('thermometer', '#4dd0e1', state.t.temp, s.avgTemperature !== undefined ? s.avgTemperature + ' \u00B0C' : undefined);
+
+    const sport = state.t[s.sport] || state.t.activity;
+
     app.innerHTML = [
-      '<div class="cards">' + cards.map(function (pair) {
-        return '<div class="card"><div class="label">' + pair[0] + '</div><div class="value">' + pair[1] + '</div></div>';
-      }).join('') + '</div>',
-      '<div class="tabs">' +
-        ['speed', 'heartRate', 'power', 'altitude'].map(function (k, i) {
-          return '<button class="tab' + (i === 0 ? ' active' : '') + '" data-tab="' + k + '">' + state.t[k] + '</button>';
-        }).join('') +
-        '</div>',
-      '<div id="chart" class="chart"></div>',
-      '<div class="section-title">' + state.t.map + '</div>',
-      '<div id="map" class="map"></div>',
-      '<div class="section-title">' + state.t.deviceInfo + '</div>',
+      '<header class="hero-header">',
+      '  <div class="title-block">',
+      '    <span class="sport-badge">' + icon('activity') + sport + '</span>',
+      '    <h1 class="hero-title">' + esc(f.productName || state.t.activity) + '</h1>',
+      '    <div class="hero-meta">' + fmtDate(s.startTime || f.timeCreated) + '<span class="dot">\u00B7</span>' + esc(f.manufacturer || '') + '</div>',
+      '  </div>',
+      '  <div class="header-actions">',
+      '    <button class="btn ghost" id="btn-gpx">' + icon('download') + state.t.exportGpx + '</button>',
+      '    <button class="btn ghost" id="btn-csv">' + icon('table') + state.t.exportCsv + '</button>',
+      '  </div>',
+      '</header>',
+      '<section class="hero-stats">' + hero.map(heroHtml).join('') + '</section>',
+      '<section class="grid-stats">' + (tiles.length ? tiles.join('') : '') + '</section>',
+      '<section class="card">',
+      '  <div class="card-head">',
+      '    <span class="card-title">' + icon('activity') + 'Data</span>',
+      '    <div class="seg-tabs" id="seg-tabs">' +
+      Object.keys(METRIC_META).map(function (k, i) {
+        return '<button class="seg-tab' + (i === 0 ? ' active' : '') + '" data-tab="' + k + '">' + icon(k === 'heartRate' ? 'heart' : k === 'power' ? 'bolt' : k === 'altitude' ? 'mountain' : 'gauge') + state.t[k] + '</button>';
+      }).join('') +
+      '    </div>',
+      '    <span class="chart-unit" id="chart-unit">' + METRIC_META.speed.unit + '</span>',
+      '  </div>',
+      '  <div id="chart" class="chart"></div>',
+      '</section>',
+      '<section class="card">',
+      '  <div class="card-head">',
+      '    <span class="card-title">' + icon('pin') + state.t.map + '</span>',
+      '  </div>',
+      '  <div class="map-wrap">',
+      '    <button class="btn ghost map-toggle" id="btn-map-toggle">' + icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap) + '</button>',
+      '    <div id="map" class="map"></div>',
+      '  </div>',
+      '</section>',
+      '<section class="card">',
+      '  <div class="card-head">',
+      '    <span class="card-title">' + icon('edit') + state.t.deviceInfo + '</span>',
+      '  </div>',
       deviceFormHtml(),
-      '<div class="btn-row">' +
-        '<button class="btn" id="btn-gpx">' + state.t.exportGpx + '</button>' +
-        '<button class="btn secondary" id="btn-csv">' + state.t.exportCsv + '</button>' +
-        '</div>',
+      '</section>',
     ].join('');
 
     bindTabs();
+    bindButtons();
     initChart('speed');
     initMap();
-    document.getElementById('btn-gpx').addEventListener('click', function () {
-      vscode.postMessage({ type: 'exportGpx' });
+  }
+
+  function heroHtml(h) {
+    return '<div class="stat-hero" style="--t:' + h.color + '">' +
+      '<div class="icon-circle">' + icon(h.icon) + '</div>' +
+      '<div class="label">' + h.label + '</div>' +
+      '<div class="value">' + h.value + (h.unit ? '<span class="unit">' + h.unit + '</span>' : '') + '</div>' +
+      (h.sub ? '<div class="sub">' + h.sub + '</div>' : '') +
+      '</div>';
+  }
+
+  function esc(s) {
+    return String(s === undefined || s === null ? '' : s).replace(/[<>&"']/g, function (c) {
+      return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c];
     });
-    document.getElementById('btn-csv').addEventListener('click', function () {
-      vscode.postMessage({ type: 'exportCsv' });
-    });
-    const saveBtn = document.getElementById('btn-save');
-    if (saveBtn) saveBtn.addEventListener('click', onSaveDevice);
   }
 
   function deviceFormHtml() {
@@ -104,14 +213,27 @@
       return '<option value="' + m.id + '"' + (d.manufacturer === m.id ? ' selected' : '') + '>' + m.label + '</option>';
     }).join('');
     return '<div class="device-form">' +
-      '<label>' + state.t.manufacturer +
-      '<select id="dev-manufacturer"><option value="">--</option>' + opts + '</select></label>' +
-      '<label>' + state.t.product +
-      '<input id="dev-product" type="number" min="0" value="' + (d.product !== undefined ? d.product : '') + '"></label>' +
-      '<label>' + state.t.productName + ' (max ' + (d.maxNameLength || 0) + ' bytes)' +
-      '<input id="dev-name" type="text" maxlength="' + (d.maxNameLength || 0) + '" value="' + (d.productName || '') + '"></label>' +
-      '<button class="btn" id="btn-save">' + state.t.save + '</button>' +
+      '<div class="field"><span>' + state.t.manufacturer + '</span>' +
+      '<select id="dev-manufacturer"><option value="">--</option>' + opts + '</select></div>' +
+      '<div class="field"><span>' + state.t.product + '</span>' +
+      '<input id="dev-product" type="number" min="0" value="' + (d.product !== undefined ? d.product : '') + '"></div>' +
+      '<div class="field"><span>' + state.t.productName + '</span>' +
+      '<input id="dev-name" type="text" maxlength="' + (d.maxNameLength || 0) + '" value="' + esc(d.productName || '') + '">' +
+      '<span class="hint">max ' + (d.maxNameLength || 0) + ' bytes</span></div>' +
+      '<div class="field"><span></span><button class="btn primary" id="btn-save">' + icon('edit') + state.t.save + '</button></div>' +
       '</div>';
+  }
+
+  function bindButtons() {
+    document.getElementById('btn-gpx').addEventListener('click', function () {
+      vscode.postMessage({ type: 'exportGpx' });
+    });
+    document.getElementById('btn-csv').addEventListener('click', function () {
+      vscode.postMessage({ type: 'exportCsv' });
+    });
+    const saveBtn = document.getElementById('btn-save');
+    if (saveBtn) saveBtn.addEventListener('click', onSaveDevice);
+    document.getElementById('btn-map-toggle').addEventListener('click', toggleMapStyle);
   }
 
   function onSaveDevice() {
@@ -143,9 +265,9 @@
   }
 
   function bindTabs() {
-    document.querySelectorAll('.tab').forEach(function (tab) {
+    document.querySelectorAll('.seg-tab').forEach(function (tab) {
       tab.addEventListener('click', function () {
-        document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+        document.querySelectorAll('.seg-tab').forEach(function (t) { t.classList.remove('active'); });
         tab.classList.add('active');
         initChart(tab.dataset.tab);
       });
@@ -154,43 +276,60 @@
 
   function chartSeries(key) {
     const recs = (state.data.records || []).filter(function (r) { return r[key] !== undefined; });
-    return {
-      x: recs.map(function (_, i) { return i; }),
-      y: recs.map(function (r) { return r[key]; }),
-    };
+    return recs.map(function (r) { return r[key]; });
   }
-
-  const CHART_META = {
-    speed: { name: 'speedKmh' },
-    heartRate: { name: 'hrBpm' },
-    power: { name: 'powerW' },
-    altitude: { name: 'altM' },
-  };
 
   function initChart(key) {
     const el = document.getElementById('chart');
     if (!el) return;
+    const unitEl = document.getElementById('chart-unit');
+    if (unitEl) unitEl.textContent = METRIC_META[key].unit;
     if (!state.chart) state.chart = echarts.init(el);
-    const series = chartSeries(key);
-    if (series.x.length === 0) {
+    const data = chartSeries(key);
+    if (data.length === 0) {
       state.chart.clear();
       state.chart.setOption({
-        title: { text: state.t.noData, left: 'center', top: 'middle', textStyle: { fontSize: 13, color: '#888' } },
+        title: { text: state.t.noData, left: 'center', top: 'middle', textStyle: { fontSize: 13, color: '#8a93a6', fontWeight: 400 } },
       });
       return;
     }
+    const color = METRIC_META[key].color;
     state.chart.setOption({
-      grid: { left: 50, right: 16, top: 16, bottom: 28 },
-      xAxis: { type: 'value', minInterval: 1 },
-      yAxis: { type: 'value', scale: true },
-      tooltip: { trigger: 'axis' },
+      animation: false,
+      grid: { left: 52, right: 18, top: 18, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        data: data.map(function (_, i) { return i; }),
+        axisLine: { lineStyle: { color: 'rgba(255,255,255,0.12)' } },
+        axisTick: { show: false },
+        axisLabel: { color: '#8a93a6', fontSize: 11 },
+      },
+      yAxis: {
+        type: 'value',
+        scale: true,
+        splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+        axisLabel: { color: '#8a93a6', fontSize: 11 },
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#1c2230',
+        borderColor: 'rgba(255,255,255,0.12)',
+        textStyle: { color: '#e8ecf4', fontSize: 12 },
+        valueFormatter: function (v) { return v === undefined || v === null ? '--' : v + ' ' + METRIC_META[key].unit; },
+      },
       series: [{
         type: 'line',
-        name: state.t[CHART_META[key].name],
-        data: series.y,
+        name: state.t[key],
+        data: data,
         showSymbol: false,
-        lineStyle: { width: 1.5 },
-        areaStyle: { opacity: 0.08 },
+        smooth: 0.25,
+        lineStyle: { width: 2.5, color: color },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: color + '55' },
+            { offset: 1, color: color + '00' },
+          ]),
+        },
       }],
     });
   }
@@ -199,24 +338,50 @@
     const el = document.getElementById('map');
     if (!el) return;
     if (!state.map) {
-      state.map = L.map(el);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-      }).addTo(state.map);
+      state.map = L.map(el, { zoomControl: true });
+      state.map.attributionControl.setPrefix(false);
     }
+    if (state.tileLayer) state.map.removeLayer(state.tileLayer);
+    state.tileLayer = L.tileLayer(state.darkTiles ? DARK_TILES : LIGHT_TILES, {
+      attribution: state.darkTiles ? DARK_ATTR : LIGHT_ATTR,
+      maxZoom: 19,
+      subdomains: 'abcd',
+    }).addTo(state.map);
+    if (state.route) state.route.remove();
     const pts = (state.data.records || []).filter(function (r) {
       return r.positionLat !== undefined && r.positionLong !== undefined;
     });
-    if (state.route) state.route.remove();
     if (pts.length === 0) {
-      el.insertAdjacentHTML('afterbegin', '<div class="error-box">' + state.t.noGps + '</div>');
+      el.insertAdjacentHTML('afterbegin', '<div class="msg-box error-box">' + state.t.noGps + '</div>');
       return;
     }
-    state.route = L.polyline(pts.map(function (p) { return [p.positionLat, p.positionLong]; }), { color: '#e34d3c', weight: 3 });
-    state.route.addTo(state.map);
-    state.map.fitBounds(state.route.getBounds(), { padding: [20, 20] });
-    L.circleMarker([pts[0].positionLat, pts[0].positionLong], { radius: 5, color: '#2a9d4a', fillOpacity: 1 }).addTo(state.map);
-    L.circleMarker([pts[pts.length - 1].positionLat, pts[pts.length - 1].positionLong], { radius: 5, color: '#e34d3c', fillOpacity: 1 }).addTo(state.map);
+    const latlngs = pts.map(function (p) { return [p.positionLat, p.positionLong]; });
+    L.polyline(latlngs, { color: 'rgba(255,255,255,0.25)', weight: 6, opacity: 0.8 }).addTo(state.map);
+    state.route = L.polyline(latlngs, { color: '#4da3ff', weight: 3.5, opacity: 0.95 }).addTo(state.map);
+    state.map.fitBounds(state.route.getBounds(), { padding: [24, 24] });
+    L.circleMarker(latlngs[0], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#2ec27e', fillOpacity: 1 })
+      .addTo(state.map)
+      .bindTooltip('Start', { direction: 'top' });
+    L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#ff5f6d', fillOpacity: 1 })
+      .addTo(state.map)
+      .bindTooltip('End', { direction: 'top' });
+  }
+
+  function toggleMapStyle() {
+    state.darkTiles = !state.darkTiles;
+    const btn = document.getElementById('btn-map-toggle');
+    btn.innerHTML = icon(state.darkTiles ? 'sun' : 'moon') + (state.darkTiles ? state.t.lightMap : state.t.darkMap);
+    if (state.map) {
+      const center = state.map.getCenter();
+      const zoom = state.map.getZoom();
+      state.map.removeLayer(state.tileLayer);
+      state.tileLayer = L.tileLayer(state.darkTiles ? DARK_TILES : LIGHT_TILES, {
+        attribution: state.darkTiles ? DARK_ATTR : LIGHT_ATTR,
+        maxZoom: 19,
+        subdomains: 'abcd',
+      }).addTo(state.map);
+      state.map.setView(center, zoom);
+    }
   }
 
   window.addEventListener('message', function (event) {
@@ -227,9 +392,9 @@
         state.t = (msg.locale === 'zh-cn' ? I18N.zh : I18N.en);
         state.data = msg.activity;
         state.device = msg.device;
-        if (state.chart) { state.chart.dispose(); }
-        state.chart = null;
+        if (state.chart) { state.chart.dispose(); state.chart = null; }
         state.map = null;
+        state.tileLayer = null;
         state.route = null;
         render();
         break;
