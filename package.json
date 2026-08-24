@@ -5,6 +5,7 @@
   "version": "0.0.1",
   "publisher": "local",
   "license": "MIT",
+  "icon": "icon.png",
   "engines": {
     "vscode": "^1.99.0"
   },
@@ -79,6 +80,7 @@
     "compile": "node esbuild.mjs",
     "compile:test": "node esbuild.mjs --test",
     "check-types": "tsc --noEmit",
+    "lint": "eslint src test",
     "test": "npm run compile:test && node --test \"out-test/*.test.js\"",
     "watch": "node esbuild.mjs --watch",
     "package": "vsce package"
@@ -91,6 +93,8 @@
     "@types/vscode": "~1.99.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
-    "typescript": "^5.7.0"
+    "eslint": "^10.9.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.67.0"
   }
 }
