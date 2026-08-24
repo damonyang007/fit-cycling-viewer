@@ -41,8 +41,21 @@ export interface ActivityRecord {
   grade?: number;
 }
 
+export interface LapInfo {
+  startTime?: string;
+  totalTimerTime?: number;
+  totalDistance?: number;
+  avgSpeed?: number;
+  maxSpeed?: number;
+  avgHeartRate?: number;
+  maxHeartRate?: number;
+  avgPower?: number;
+  totalAscent?: number;
+}
+
 export interface ActivityData {
   fileId: FileIdInfo | null;
   session: SessionInfo | null;
   records: ActivityRecord[];
+  laps: LapInfo[];
 }

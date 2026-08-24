@@ -10,6 +10,7 @@ const sample: ActivityData = {
     { timestamp: '2026-08-21T00:21:48.000Z', positionLat: 34.23, positionLong: 108.92, altitude: 420, distance: 0, speed: 19.8, heartRate: 120, cadence: 80, power: 200, temperature: 29 },
     { timestamp: '2026-08-21T00:21:49.000Z', positionLat: 34.2301, positionLong: 108.9201, altitude: 421, distance: 10, speed: 20.1, heartRate: 121, cadence: 81, power: 205, temperature: 29 },
   ],
+  laps: [],
 };
 
 describe('exporter', () => {

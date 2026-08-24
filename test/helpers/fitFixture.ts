@@ -58,5 +58,19 @@ export function buildSyntheticFit(): Buffer {
     ]);
   }
 
+  // laps (global message 19), 2 of them
+  for (let i = 0; i < 2; i++) {
+    const ts = new Date(Date.UTC(2026, 7, 21, 0, 21, 48 + i * 60));
+    enc.writeMessage(19, [
+      { number: 253, size: 4, baseType: FitBaseType.Uint32, value: FitEncoder.toFitTimestamp(ts) },
+      { number: 2, size: 4, baseType: FitBaseType.Uint32, value: FitEncoder.toFitTimestamp(ts) },
+      { number: 8, size: 4, baseType: FitBaseType.Uint32, value: fix(400 * 1000) },
+      { number: 9, size: 4, baseType: FitBaseType.Uint32, value: fix(2500 * 100) },
+      { number: 13, size: 2, baseType: FitBaseType.Uint16, value: fix(6.25 * 1000) },
+      { number: 15, size: 1, baseType: FitBaseType.Uint8, value: 140 + i },
+      { number: 19, size: 2, baseType: FitBaseType.Uint16, value: 210 },
+    ]);
+  }
+
   return Buffer.from(enc.close());
 }

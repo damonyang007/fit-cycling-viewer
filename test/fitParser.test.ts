@@ -33,6 +33,14 @@ describe('fitParser', () => {
     assert.equal(data.records[0].power, 200);
     assert.equal(data.records[0].temperature, 29);
 
+    assert.equal(data.laps.length, 2);
+    assert.equal(data.laps[0].totalTimerTime, 400);
+    assert.ok(Math.abs((data.laps[0].totalDistance ?? 0) - 2500) < 1);
+    assert.ok(Math.abs((data.laps[0].avgSpeed ?? 0) - 22.5) < 0.05);
+    assert.equal(data.laps[0].avgHeartRate, 140);
+    assert.equal(data.laps[1].avgHeartRate, 141);
+    assert.equal(data.laps[0].avgPower, 210);
+
     assert.ok(data.fileId.timeCreated);
     assert.ok(data.session.startTime);
     assert.equal(data.records[0].timestamp, '2026-08-21T00:21:48.000Z');

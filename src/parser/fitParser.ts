@@ -1,5 +1,5 @@
 import FitParser from 'fit-file-parser';
-import { ActivityData, ActivityRecord, FileIdInfo, SessionInfo } from './types';
+import { ActivityData, ActivityRecord, FileIdInfo, LapInfo, SessionInfo } from './types';
 
 export function parseFit(buffer: Buffer): Promise<ActivityData> {
   return new Promise((resolve, reject) => {
@@ -26,7 +26,22 @@ function toActivityData(data: any): ActivityData {
     fileId: toFileId(data.file_ids?.[0]),
     session: toSession(data.sessions?.[0]),
     records: toRecords(data.records ?? data.activity?.sessions?.[0]?.records ?? []),
+    laps: toLaps(data.laps ?? data.activity?.sessions?.[0]?.laps ?? []),
   };
+}
+
+function toLaps(laps: any[]): LapInfo[] {
+  return laps.map((l) => ({
+    startTime: dateStr(l.start_time),
+    totalTimerTime: num(l.total_timer_time),
+    totalDistance: num(l.total_distance),
+    avgSpeed: num(l.avg_speed),
+    maxSpeed: num(l.max_speed),
+    avgHeartRate: num(l.avg_heart_rate),
+    maxHeartRate: num(l.max_heart_rate),
+    avgPower: num(l.avg_power),
+    totalAscent: num(l.total_ascent),
+  }));
 }
 
 function dateStr(v: any): string | undefined {
