@@ -1,10 +1,22 @@
 import * as vscode from 'vscode';
 import { ActivityData } from '../parser/types';
 import { DeviceEdit, FileIdInfo } from '../parser/deviceEditor';
+import { promises as fs } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 export interface PanelMessage {
-  type: 'exportGpx' | 'exportCsv' | 'editDevice';
+  type: 'exportGpx' | 'exportCsv' | 'editDevice' | 'diag';
   edit?: DeviceEdit;
+  dx?: number;
+  dy?: number;
+  dpr?: number;
+  sizeX?: number;
+  sizeY?: number;
+  zoom?: number;
+  tiles?: number;
+  ua?: string;
+  cspViolations?: string[];
 }
 
 export interface PanelHandlers {
@@ -109,6 +121,29 @@ export class FitPanel {
       case 'editDevice':
         if (msg.edit) void this.handlers.onEditDevice(msg.edit);
         break;
+      case 'diag':
+        void this.writeDiag(msg);
+        break;
+    }
+  }
+
+  private async writeDiag(msg: PanelMessage): Promise<void> {
+    try {
+      const payload = {
+        at: new Date().toISOString(),
+        dx: msg.dx,
+        dy: msg.dy,
+        dpr: msg.dpr,
+        sizeX: msg.sizeX,
+        sizeY: msg.sizeY,
+        zoom: msg.zoom,
+        tiles: msg.tiles,
+        ua: msg.ua,
+        cspViolations: msg.cspViolations ?? [],
+      };
+      await fs.writeFile(join(homedir(), 'fit-viewer-diag.json'), JSON.stringify(payload, null, 2), 'utf8');
+    } catch {
+      // diagnostic write must never break the panel
     }
   }
 

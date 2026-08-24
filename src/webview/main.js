@@ -583,6 +583,18 @@
     if (diag) {
       diag.textContent = 'DIAG dx=' + dx.toFixed(1) + ' dy=' + dy.toFixed(1) + ' dpr=' + window.devicePixelRatio + ' size=' + map.getSize().x + 'x' + map.getSize().y + ' z=' + map.getZoom() + ' tiles=' + document.querySelectorAll('.leaflet-tile').length;
     }
+    vscode.postMessage({
+      type: 'diag',
+      dx: Math.round(dx * 100) / 100,
+      dy: Math.round(dy * 100) / 100,
+      dpr: window.devicePixelRatio,
+      sizeX: map.getSize().x,
+      sizeY: map.getSize().y,
+      zoom: map.getZoom(),
+      tiles: document.querySelectorAll('.leaflet-tile').length,
+      ua: navigator.userAgent,
+      cspViolations: (window.__cspViolations || []).slice(0, 10),
+    });
   }
 
   function toggleMapStyle() {
@@ -644,6 +656,11 @@
     state.compare = null;
     updateCompareBar();
   }
+
+  window.__cspViolations = [];
+  window.addEventListener('securitypolicyviolation', function (e) {
+    window.__cspViolations.push(e.violatedDirective + ' :: ' + e.blockedURI);
+  });
 
   window.addEventListener('resize', function () {
     if (state.map) state.map.invalidateSize();
